@@ -21,6 +21,8 @@ function overLimit(ip) {
 
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
+  // GET is a health check: says whether the Claude key is set, without revealing it.
+  if (req.method === "GET") return res.status(200).json({ ok: true, configured: !!process.env.ANTHROPIC_API_KEY, model: MODEL });
   if (req.method !== "POST") return res.status(405).json({ code: "method_not_allowed" });
   const host = req.headers.host || "";
   const origin = req.headers.origin || "";
