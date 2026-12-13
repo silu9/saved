@@ -56,7 +56,53 @@
   };
   const dictation = makeDictation();
   const user = { id: async () => "local", me: async () => ({ id: "local", name: "", avatarUrl: "" }), isOwner: async () => false, canEdit: async () => false };
-  const caps = { sample, dictation, user };
+  // feedback: sent straight to Silu's inbox through FormSubmit (formsubmit.co)
+  const feedback = {
+    async send({ to, subject, kind, from, message }) {
+      const r = await fetch("https://formsubmit.co/ajax/" + encodeURIComponent(to), {
+        method: "POST",
+        headers: { "content-type": "application/json", accept: "application/json" },
+        body: JSON.stringify({ _subject: subject, _template: "box", _captcha: "false", Type: kind, From: from || "Someone using Saved", Feedback: message }),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || String(j.success) !== "true") throw new Error(j.message || "Could not send");
+      return j;
+    },
+  };
+  // link: opens a public post through /api/link and returns its picture, caption and account
+  const link = {
+    async read(url) {
+      const r = await fetch("/api/link?url=" + encodeURIComponent(url));
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw { code: j.code || "link_failed" };
+      let image = null;
+      if (j.image && j.image.data) {
+        const bin = atob(j.image.data), a = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i);
+        image = new Blob([a], { type: j.image.media_type || "image/jpeg" });
+      }
+      return { image, caption: j.caption || "", author: j.author || "" };
+    },
+  };
+  // share: what the phone's Share menu handed to the installed app (sw.js keeps it for a moment)
+  const share = {
+    async take() {
+      if (!("caches" in window)) return null;
+      const c = await caches.open("saved-share");
+      const meta = await c.match("/__share/meta");
+      if (!meta) { if (/[?&]shared=/.test(location.search)) history.replaceState(null, "", "/"); return null; }
+      const m = await meta.json().catch(() => ({}));
+      const files = [];
+      for (let i = 0; i < (m.files || 0); i++) {
+        const r = await c.match("/__share/file/" + i);
+        if (r) { const b = await r.blob(); files.push(new File([b], decodeURIComponent(r.headers.get("x-name") || "shared"), { type: b.type })); }
+      }
+      await caches.delete("saved-share");
+      history.replaceState(null, "", "/");
+      return { title: m.title || "", text: m.text || "", url: m.url || "", files };
+    },
+  };
+  const caps = { sample, dictation, user, feedback, link, share };
   window.claude = { use: async name => caps[name] || null };
 })();
 </script>

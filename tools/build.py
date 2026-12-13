@@ -43,7 +43,8 @@ print(len(out))
 
 # shrink: minify each inline <style> and <script> with esbuild
 import subprocess
-ESB = '/tmp/claude-0/-home-claude/189b167c-8247-54b2-b808-756954e65b8b/scratchpad/min/node_modules/.bin/esbuild'
+import os
+ESB = os.environ.get('ESBUILD', '/home/claude/min/node_modules/.bin/esbuild')
 def mini(code, loader):
     r = subprocess.run([ESB, '--minify', '--loader=' + loader, '--target=es2020'], input=code, capture_output=True, text=True)
     if r.returncode: raise SystemExit(r.stderr)
